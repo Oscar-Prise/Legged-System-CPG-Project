@@ -39,7 +39,8 @@ for n = 1:4
     if isfield(P, 'ok') && P.ok
         plot(real(P.lam), imag(P.lam), 'o', 'MarkerFaceColor', [0.12 0.47 0.71], 'Color', [0.12 0.47 0.71], 'MarkerSize', 6);
         plot(real(P.lam(1)), imag(P.lam(1)), 'o', 'Color', [0.84 0.15 0.16], 'MarkerSize', 11, 'LineWidth', 1.5);
-        if P.resid > 2e-3, v = sprintf('inconclusive, residual %.0e', P.resid); elseif max(abs(P.lam)) < 1, v = 'STABLE'; else, v = 'UNSTABLE'; end
+        if max(abs(P.lam)) < 1, v = 'STABLE'; else, v = 'UNSTABLE'; end
+        if P.resid > 2e-3, v = [v ', approx.']; end     % Newton stalled; residual in P.resid
         title(sprintf('%s\nmax |\\lambda| = %.3f  (%s)', P.name, max(abs(P.lam)), v), 'FontWeight', 'normal', 'FontSize', 9);
     else
         title(sprintf('%s\nno fixed point found', P.name), 'FontWeight', 'normal', 'FontSize', 9);

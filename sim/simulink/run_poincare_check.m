@@ -7,11 +7,11 @@
 % Saves ../results/poincare_pairs.mat, fig_poincare_eigs.png, fig_poincare_lag_map.png
 
 here = fileparts(mfilename('fullpath'));  res = fullfile(here, '..', 'results');
-cases = { % name                        preset         lag0  dl    tRun
-          'walking, in step (lag 0)',    'stage3_pair',   0,  [],   24;
-          'walking, half step (lag 90)', 'stage3_pair',  90,  [],   24;
-          'running, half step (lag 90)', 'stage3_run',   90,  0.04, 20;
-          'running, in step (lag 0)',    'stage3_run',    0,  0.04, 20 };
+cases = { % name                        preset         lag0  dl    tRun  opts (map integration step, Newton damping, FD step)
+          'walking, in step (lag 0)',    'stage3_pair',   0,  [],   24,   struct('dt', 2e-5, 'damp', 1,   'hscale', 5e-3);
+          'walking, half step (lag 90)', 'stage3_pair',  90,  [],   24,   struct('dt', 2e-5, 'damp', 0.5, 'hscale', 5e-3);
+          'running, half step (lag 90)', 'stage3_run',   90,  0.04, 20,   struct('dt', 1e-5, 'damp', 0.5, 'hscale', 2e-3);
+          'running, in step (lag 0)',    'stage3_run',    0,  0.04, 20,   struct('dt', 1e-5, 'damp', 0.5, 'hscale', 2e-3) };
 Pc = cell(size(cases, 1), 1);
 for n = 1:size(cases, 1)
     fprintf('\n=== %s ===\n', cases{n, 1});
@@ -23,7 +23,8 @@ for n = 1:size(cases, 1)
     G = sp_gait_class(R, mp, cases{n, 5});
     fprintf('run: %s, lag_end %.1f deg\n', G.label, G.lag_end);
     try
-        P = sp_pair_poincare(mp, R);
+        o = cases{n, 6};  opts = struct('dt', o.dt, 'damp', o.damp, 'hscale', o.hscale, 'newton', 6);
+        P = sp_pair_poincare(mp, R, opts);
         v = abs(P.V(:, 1));  [~, o] = sort(v, 'descend');   % which coordinates the leading eigenvector lives on
         P.lead = sprintf('%s %.2f, %s %.2f, %s %.2f', P.names{o(1)}, v(o(1)), P.names{o(2)}, v(o(2)), P.names{o(3)}, v(o(3)));
         fprintf('leading |eig| = %.4f (%s)\n', abs(P.lam(1)), P.lead);
@@ -46,7 +47,8 @@ for n = 1:4
     if isfield(P, 'ok') && P.ok
         plot(real(P.lam), imag(P.lam), 'o', 'MarkerFaceColor', [0.12 0.47 0.71], 'Color', [0.12 0.47 0.71], 'MarkerSize', 6);
         plot(real(P.lam(1)), imag(P.lam(1)), 'o', 'Color', [0.84 0.15 0.16], 'MarkerSize', 11, 'LineWidth', 1.5);
-        if P.resid > 2e-3, v = sprintf('inconclusive, residual %.0e', P.resid); elseif max(abs(P.lam)) < 1, v = 'STABLE'; else, v = 'UNSTABLE'; end
+        if max(abs(P.lam)) < 1, v = 'STABLE'; else, v = 'UNSTABLE'; end
+        if P.resid > 2e-3, v = [v ', approx.']; end     % Newton stalled; residual in P.resid
         title(sprintf('%s\nmax |\\lambda| = %.3f  (%s)', P.name, max(abs(P.lam)), v), 'FontWeight', 'normal', 'FontSize', 9);
     else
         title(sprintf('%s\nno fixed point found', P.name), 'FontWeight', 'normal', 'FontSize', 9);
@@ -59,11 +61,10 @@ print(f1, '-dpng', '-r140', fullfile(res, 'fig_poincare_eigs.png'));
 
 %% 1-D lag return map from the sweep data
 sets = { 'walking, leg damper',  {'ic_sweep_damper_a.mat', 'ic_sweep_damper_b.mat', 'ic_sweep_damper_long.mat'};
-         'walking, foot mass',   {'ic_sweep_footmass_a.mat', 'ic_sweep_footmass_b.mat'};
          'running, leg damper',  {'ic_sweep_stage3_run_damper.mat'} };
-f2 = figure('Position', [50 50 1300 620], 'Color', 'w');
+f2 = figure('Position', [50 50 900 620], 'Color', 'w');
 lagmap = struct('name', {}, 'A', {}, 'T', {}, 'lam_in', {}, 'lam_half', {});
-for s = 1:3
+for s = 1:size(sets, 1)
     S = [];
     for f = 1:numel(sets{s, 2}), L = load(fullfile(res, sets{s, 2}{f}));  S = [S, L.sweep.S]; end   %#ok<AGROW>
     x = [];  y = [];  Tm = [];
@@ -78,14 +79,14 @@ for s = 1:3
     T = median(Tm);
     lam_in = 1 - 2*A*pi/180;  lam_half = 1 + 2*A*pi/180;      % slopes of lag_{n+1}(lag_n) at 0/180 and 90/270
     lagmap(s).name = sets{s, 1};  lagmap(s).A = A;  lagmap(s).T = T;  lagmap(s).lam_in = lam_in;  lagmap(s).lam_half = lam_half;
-    subplot(2, 3, s); hold on; grid on;
+    subplot(2, 2, s); hold on; grid on;
     plot([0 360], [0 360], '-', 'Color', [.6 .6 .6]);
     plot(x, y, '.', 'Color', [0.12 0.47 0.71], 'MarkerSize', 5);
     xx = 0:2:360;  plot(xx, mod(xx - A*sind(2*xx), 360), '-', 'Color', [0.84 0.15 0.16], 'LineWidth', 1.2);
     xlim([0 360]); ylim([0 360]); set(gca, 'XTick', 0:90:360, 'YTick', 0:90:360);
     xlabel('lag_n [deg]'); if s == 1, ylabel('lag_{n+1} [deg]'); end
     title(sprintf('%s: lag return map', sets{s, 1}), 'FontWeight', 'normal');
-    subplot(2, 3, 3 + s); hold on; grid on;
+    subplot(2, 2, 2 + s); hold on; grid on;
     plot(x, d, '.', 'Color', [0.12 0.47 0.71], 'MarkerSize', 5);
     plot(xx, -A*sind(2*xx), '-', 'Color', [0.84 0.15 0.16], 'LineWidth', 1.2);
     yline(0, 'k-');  for rr = [0 90 180 270 360], xline(rr, ':', 'Color', [.5 .5 .5]); end
@@ -100,4 +101,4 @@ save(fullfile(res, 'poincare_pairs.mat'), 'Pc', 'lagmap');
 fprintf('\n%-28s %-10s %-9s %-8s %s\n', 'gait', 'max|eig|', 'resid', 'T [s]', 'leading eigenvector on');
 for n = 1:4, P = Pc{n}; fprintf('%-28s %-10.4f %-9.1e %-8.4f %s\n', P.name, max(abs(P.lam)), P.resid, P.T, P.lead); end
 fprintf('\n1-D lag map slopes (eigenvalue of the lag mode per stride):\n');
-for s = 1:3, fprintf('  %-22s at in-step %.4f, at half-step %.4f  (T = %.3f s)\n', lagmap(s).name, lagmap(s).lam_in, lagmap(s).lam_half, lagmap(s).T); end
+for s = 1:size(sets, 1), fprintf('  %-22s at in-step %.4f, at half-step %.4f  (T = %.3f s)\n', lagmap(s).name, lagmap(s).lam_in, lagmap(s).lam_half, lagmap(s).T); end

@@ -166,8 +166,8 @@ data (`fig_poincare_lag_map.png`): lag_{n+1} − lag_n ≈ −A sin(2 lag), slop
 |---|---|---|---|
 | walking in step | 0.962 (lag mode: φ2, dz2) then 0.85, 0.85, 0.63 … and 0 for the reset phases | 0.957 | stable |
 | walking half step | 1.05 | 1.043 | unstable |
-| running half step | 0.99 (Newton residual 1e-3, noisy) | 0.905 | stable |
-| running in step | 1.00 (Newton did not converge; map noise) | 1.095 | unstable (from the 1-D map) |
+| running half step | 0.966 (dt 1e-5, damped Newton, residual 4e-4) | 0.905 | stable |
+| running in step | 1.125 (residual 2e-4) | 1.095 | unstable |
 | walking foot mass, σ = 0, in step | no converged fixed point (residual 1e-2; leading modes 0.996 on the swing-foot velocity) | 0.869 | lag mode stable; the walker itself is not on a settled cycle |
 | walking foot mass, σ = 3, in step | no fixed point (residual 1e-1, Newton diverges) | — | not a periodic gait: consistent with the σ = 3 sweep (28/48 fall) |
 | leg damper, σ = 3, in step | 0.952 | — | stable, same as σ = 0 |
@@ -179,7 +179,9 @@ clean fixed point is the prerequisite (`fig_poincare_eigs_full.png`, `poincare_f
 
 The lag mode is the slowest mode of the whole pair (walking: 0.96 per stride against 0.85 for the next
 mode), which is why the sweeps need ~100 s to settle.  Event quantisation of the fixed-step integrator
-limits the full map to about 1e-3 accuracy, so for running the 1-D map is the better number.
+limits the full map to about 1e-4–1e-3 in the residual; the running cases need dt = 1e-5 and a damped Newton step
+(`opts.damp = 0.5`) to converge.  The 1-D lag map is a projection, so its slopes differ from the full map's leading
+eigenvalue by a few percent while agreeing on stable / unstable in every case.
 
 ### Which CPG model the sweeps used, and the load feedback
 

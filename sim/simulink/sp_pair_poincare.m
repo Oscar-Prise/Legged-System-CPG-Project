@@ -3,7 +3,8 @@ function P = sp_pair_poincare(mp, R, opts)
 %
 %   P = sp_pair_poincare(mp, R)         R = a run (sp_fixedstep_check) that ends near the gait
 %   P = sp_pair_poincare(mp, R, opts)   opts.dt (map integration step, default 2e-5), opts.h (finite-
-%                                       difference steps), opts.newton (iterations, default 4), opts.tol
+%                                       difference steps), opts.newton (iterations, default 4), opts.tol,
+%                                       opts.damp (Newton step factor, default 1)
 %
 % Section: walker 1's apex (dz1 = 0, falling) with the same contact configuration as the last apex
 % of R (walking: leg 1 in stance; running: in flight, same leg landing next).  Reduced state at the
@@ -23,6 +24,7 @@ if nargin < 3, opts = struct(); end
 if ~isfield(opts, 'dt'), opts.dt = 2e-5; end
 if ~isfield(opts, 'newton'), opts.newton = 4; end
 if ~isfield(opts, 'tol'), opts.tol = 2e-5; end
+if ~isfield(opts, 'damp'), opts.damp = 1; end       % Newton step factor (< 1 = damped)
 mp.dt = opts.dt;
 
 % reference section state from the end of R
@@ -34,7 +36,8 @@ P.cfg = ref.cfg;
 [s, names] = pack(ref, mp);
 P.s0 = s;  P.names = names;  n = numel(s);
 isph = startsWith(names, 'phi');
-if ~isfield(opts, 'h'), opts.h = 5e-3*ones(n, 1);  opts.h(isph) = 2e-2; end
+if ~isfield(opts, 'hscale'), opts.hscale = 5e-3; end
+if ~isfield(opts, 'h'), opts.h = opts.hscale*ones(n, 1);  opts.h(isph) = 4*opts.hscale; end
 
 pm = @(sv) pmap(sv, ref, mp, Tref);
 fprintf('sp_pair_poincare: %d-D section state [%s], stride %.3f s\n', n, strjoin(names, ' '), Tref);
@@ -50,7 +53,7 @@ for it = 1:opts.newton
     if norm(r) < opts.tol, break; end
     if norm(r) > 3*rbest, break; end            % diverging (map noise from event quantisation)
     J = jac(pm, s, opts.h, isph);
-    s = s - (J - eye(n)) \ r;
+    s = s - opts.damp*((J - eye(n)) \ r);
     s(isph) = mod(s(isph), 2*pi);
 end
 s = best;
