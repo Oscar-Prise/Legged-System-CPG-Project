@@ -123,6 +123,14 @@ then `make_result_figures` and `make_result_videos`; the animation is replayed w
 | `video_run_lag30_to_halfstep.*`, `video_run_lag0_in_step.*` | running pair locks half a step apart; in-step start stays (unstable) |
 | `video_sweep_walking.*`, `video_sweep_running.*` | six starts side by side with the lag traces and a time cursor |
 
+### H1 figure (`make_h1_figure.m` → `sim/results/h1/fig_h1_three_models.png`, `h1_runs.mat`)
+
+Three walking pair models from the same 60 deg start, identical walkers: passive Lanini pair, reset CPG (model as
+built), continuous CPG (free-running, σ = 3).  Panels: steps over time, apex speed over time, stride-to-stride
+return map of apex speed, and push-off power in vs arm + damper power out.  Passive pair falls at 17.8 s after 39
+steps; reset CPG holds 1.12 m/s (131 steps / 60 s, return-map max |λ| 0.963); continuous CPG settles to a slower
+1.0 m/s gait with a longer stride (109 steps, max |λ| 0.914).  `h1_replot = true; make_h1_figure` redraws from the .mat.
+
 ### H2: entrainment (`run_h2_entrainment.m`; everything H2 goes to `sim/results/h2/`: `h2_*.mat`, `fig_h2_*.png`, `video_h2_*`)
 
 Leg-damper legs, identical walkers.  **Part A** (matched clocks) sweeps which leg each walker stands on at
